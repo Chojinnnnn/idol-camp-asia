@@ -420,9 +420,11 @@ a.s3-song-pic-box:hover img {
   font-family: var(--font-display);
   font-weight: 800;
   font-size: 15px;
-  line-height: 1.35;
+  line-height: 1.4;
   margin-bottom: 14px;
   padding: 0 4px;
+  white-space: normal;
+  word-break: break-word;
 }
 .s3-collab-card.b .s3-song-title { color: var(--b-main); }
 .s3-collab-card.g .s3-song-title { color: var(--g-main); }
@@ -450,6 +452,11 @@ a.s3-song-pic-box:hover img {
     return String(str == null ? "" : str).replace(/[&<>"']/g, ch => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
     }[ch]));
+  }
+
+  function formatMultiline(str) {
+    return esc(String(str == null ? "" : str))
+      .replace(/\r\n|\r|\n/g, "<br>");
   }
 
   // 1. Switch Battle Stage
@@ -1010,7 +1017,7 @@ a.s3-song-pic-box:hover img {
       // 4. SONG_TITLE (ใต้รูปปกเพลง)
       const titleEl = document.createElement("div");
       titleEl.className = "s3-song-title";
-      titleEl.textContent = songTitle;
+      titleEl.innerHTML = formatMultiline(songTitle);
       card.appendChild(titleEl);
 
       // 5. ช่องรายชื่อเด็กฝึก (อัปเดตตาม trainee_ids)

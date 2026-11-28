@@ -971,7 +971,7 @@ a.s3-song-pic-box:hover img {
 
       guestBlock.appendChild(avatarWrap);
       guestBlock.insertAdjacentHTML("beforeend", `
-        <div class="s3-guest-role">PRODUCER / GUEST</div>
+        <div class="s3-guest-role">GUEST</div>
         <div class="s3-guest-name">${esc(guestName)}</div>
       `);
       card.appendChild(guestBlock);

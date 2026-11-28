@@ -1841,6 +1841,62 @@ ul{list-style:none;margin:0;padding:0;}
     max-height: none;
   }
 }
+/* ============ LATEST UPDATES (EVENT CARDS) ============ */
+#newsGrid.card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 20px;
+}
+
+.news-card.event-update-card {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.event-thumb-link {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--grad-a), var(--grad-b));
+  cursor: pointer;
+}
+
+.event-thumb-link img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.3s ease;
+}
+
+a.event-thumb-link:hover img {
+  transform: scale(1.04);
+}
+
+.event-thumb-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 800;
+  color: #123246;
+}
+
+.event-card-body {
+  padding: 14px 16px 16px;
+}
+
+.event-card-body h4 {
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  margin: 0;
+  color: var(--text-strong);
+}
 
 /* ============ FOOTER ============ */
 .site-footer{

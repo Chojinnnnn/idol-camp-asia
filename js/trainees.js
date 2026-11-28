@@ -1,4 +1,4 @@
-/* ============ TRAINEES, GOOGLE SHEETS, PICK'EM, GRADE & PROFILE MODAL ============ */
+/* ============ TRAINEES, GOOGLE SHEETS, PLAYLIST MOVIE, PICK'EM, GRADE & PROFILE MODAL ============ */
 (function() {
   "use strict";
 
@@ -9,11 +9,21 @@
   try { votedId = localStorage.getItem("ica_vote"); } catch(e) {}
 
   /* ---------- CONFIG ---------- */
+  const SHEET_ID = "1GZ1u846TR5wT3XmdA_Onz7SUZl6596242Ic8zti5PH8";
   const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSgJm-hdAxCRJmSqni3wlRQmZl4f74DiNMqr6c_O3a5mR913CYCpaiF_NQbWKOpAx6nNjxhC7EoIbwz/pub?gid=1490647966&single=true&output=csv";
 
-  // ⚠️ ใส่ลิงก์ CSV ของชีต "Grade" ตรงนี้ (File > Share > Publish to web > เลือกแท็บ Grade > CSV)
-  // ชีต Grade ต้องมีคอลัมน์ id และ grade (A/B/C/D)
+  // ลิงก์ CSV สำหรับหน้า Playlist R1 - R4 (รองรับทั้งแบบ gviz และลิงก์ pub ของแต่ละแท็บ)
+  const PLAYLIST_CSV_URLS = {
+    R1: `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent("Playlist R1")}`,
+    R2: `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent("Playlist R2")}`,
+    R3: `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent("Playlist R3")}`,
+    R4: `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent("Playlist R4")}`
+  };
+
+  // ⚠️ ใส่ลิงก์ CSV ของชีต "Grade" ตรงนี้ (หากยังไม่ได้แยกชีต Grade ระบบจะอ่านจากคอลัมน์ grade ในหน้า Profile แทน)
   const GRADE_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSgJm-hdAxCRJmSqni3wlRQmZl4f74DiNMqr6c_O3a5mR913CYCpaiF_NQbWKOpAx6nNjxhC7EoIbwz/pub?gid=PUT_GRADE_GID_HERE&single=true&output=csv";
+
+  let playlistMap = { R1: {}, R2: {}, R3: {}, R4: {} };
 
   // A ชมพู · B ฟ้า · C เหลือง · D เขียว
   const GRADE_ORDER = ["A", "B", "C", "D"];
@@ -24,12 +34,17 @@
     D: { main: "#23915A", soft: "#DCF7E6", grad: "linear-gradient(135deg, #7BE3A5, #2FB36E)", glow: "rgba(47, 179, 110, 0.45)", dark: "#106B3F", avatar: "linear-gradient(135deg, #A6EEC3, #5FD592)" }
   };
 
+  function esc(str) {
+    return String(str == null ? "" : str).replace(/[&<>"']/g, ch => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[ch]));
+  }
+
   function normGrade(v) {
     const g = String(v || "").trim().toUpperCase().charAt(0);
     return GRADE_ORDER.includes(g) ? g : "";
   }
 
-  // วงกลมเกรดสีไล่เฉด
   function gradeBadge(grade, size, extraStyle) {
     const g = normGrade(grade);
     if (!g) return "";
@@ -43,10 +58,117 @@
     return name.trim().split(" ")[0].slice(0, 2).toUpperCase();
   }
 
+  // อ่านค่าจากแถวโดยไม่สนตัวพิมพ์เล็ก/ใหญ่หรือช่องว่างของหัวคอลัมน์
+  function pick(row, names) {
+    if (!row) return "";
+    const targets = names.map(n => n.trim().toLowerCase());
+    for (const k of Object.keys(row)) {
+      if (targets.includes(k.trim().toLowerCase())) return row[k];
+    }
+    return "";
+  }
+
+  // ดึงรายการ Movie R1 - R4 ของเด็กฝึก 1 คน (คีย์ดึงข้อมูลใช้ R1-R4 เหมือนเดิม แต่ label ที่แสดงข้างนอกเปลี่ยนเป็นแฮชแท็ก)
+  function getTraineeMovies(t) {
+    const roundConfigs = [
+      { key: "R1", label: "#IDCAsia_TeamBattle", columns: ["movie r1", "movier1", "r1"] },
+      { key: "R2", label: "#IDCAsia_PositionEvaluation", columns: ["movie r2", "movier2", "r2"] },
+      { key: "R3", label: "#IDCAsia_CollaborationAllstars", columns: ["movie r3", "movier3", "r3"] },
+      { key: "R4", label: "#IDCAsia_GrandFinal", columns: ["movie r4", "movier4", "r4"] }
+    ];
+
+    const list = [];
+    roundConfigs.forEach(cfg => {
+      const songTitle = String(pick(t, cfg.columns) || "").trim();
+      if (!songTitle) return;
+
+      const mapForRound = playlistMap[cfg.key] || {};
+      let matched = mapForRound[songTitle];
+      if (!matched) {
+        const normTarget = songTitle.replace(/\s+/g, " ").toLowerCase();
+        const foundKey = Object.keys(mapForRound).find(
+          k => k.replace(/\s+/g, " ").toLowerCase() === normTarget
+        );
+        if (foundKey) matched = mapForRound[foundKey];
+      }
+
+      list.push({
+        round: cfg.label, // ชื่อที่จะเอาไปโชว์ข้างนอกบนป้าย badge
+        title: songTitle,
+        pic: matched && matched.pic ? matched.pic : "",
+        link: matched && matched.link ? matched.link : ""
+      });
+    });
+
+    return list;
+  }
+
+  // สร้าง HTML บล็อก MOVIE（จำนวน）ทางขวามือของการ์ดโปรไฟล์
+// สร้าง HTML บล็อก MOVIE（จำนวน）แบบรูปใหญ่ด้านบน + ชื่อคลิปด้านล่าง
+  function renderMoviePanelHtml(t) {
+    const movies = getTraineeMovies(t);
+    const count = movies.length;
+
+    const itemsHtml = count > 0
+      ? movies.map(m => {
+          const safeLink = esc(m.link);
+          const safePic = esc(m.pic);
+          const safeTitle = esc(m.title);
+          const safeRound = esc(m.round);
+
+          const thumbHtml = safePic
+            ? `<img src="${safePic}" alt="${safeTitle}" loading="lazy">`
+            : `<div class="movie-thumb-fallback">${safeRound}</div>`;
+
+          const cardInner = `
+            <div class="movie-thumb-box">
+              ${thumbHtml}
+              <span class="movie-round-badge">${safeRound}</span>
+            </div>
+            <div class="movie-card-meta">
+              <span class="movie-card-title">${safeTitle}</span>
+            </div>
+          `;
+
+          if (safeLink) {
+            return `
+              <a href="${safeLink}" target="_blank" rel="noopener noreferrer" class="movie-card-item" title="${safeTitle}">
+                ${cardInner}
+              </a>
+            `;
+          }
+
+          return `
+            <div class="movie-card-item is-disabled" title="${safeTitle}">
+              ${cardInner}
+            </div>
+          `;
+        }).join("")
+      : `<div class="movie-empty-box">ยังไม่มีข้อมูล MOVIE ในรอบนี้</div>`;
+
+    return `
+      <aside class="profile-movie-col">
+        <div class="movie-panel-head">
+          <span class="movie-panel-title">MOVIE<span class="movie-panel-count">（${count}）</span></span>
+        </div>
+        <div class="movie-card-list">
+          ${itemsHtml}
+        </div>
+      </aside>
+    `;
+  }
+
   /* ---------- MODAL ---------- */
   const modalBackdrop = document.getElementById("modalBackdrop");
   const modalBody = document.getElementById("modalBody");
   const modalClose = document.getElementById("modalClose");
+  const modalBox = modalBackdrop ? modalBackdrop.querySelector(".modal") : null;
+
+  function closeProfileModal() {
+    if (!modalBackdrop) return;
+    modalBackdrop.classList.remove("open");
+    if (modalBox) modalBox.classList.remove("modal-wide");
+  }
 
   function buildRankGraphSVG(stages){
     const w = 400, h = 130;
@@ -98,7 +220,6 @@
     `;
   }
 
-  // ป้ายเกรดเล็กๆ ต่อท้ายบรรทัด "G-TRAINEE · G__"
   function gradeChip(grade) {
     const g = normGrade(grade);
     if (!g) return "";
@@ -106,7 +227,6 @@
     return ` · <span style="display:inline-block; vertical-align:middle; padding:2px 11px; border-radius:999px; background:${st.soft}; color:${st.dark}; border:1px solid ${st.main}66; font-size:11px; font-weight:800; letter-spacing:.4px; line-height:1.6; box-shadow:0 3px 8px -2px ${st.glow};">Grade ${g}</span>`;
   }
 
-  // การ์ดผลการประเมิน วางใต้ปุ่ม Google Doc / FIRST STAGE พื้นหลังตามสีเกรด
   function gradeResultCard(grade) {
     const g = normGrade(grade);
     if (!g) return "";
@@ -126,23 +246,26 @@
 
   window.openProfileModal = function(t) {
     if(!modalBody || !modalBackdrop) return;
-    const grad = t.side === "B" ? "linear-gradient(135deg, #67E0FF, #8FE9FF)" : "linear-gradient(135deg, #FFBDD9, #FFD6E7)";
-    const themeColor = t.side === "B" ? "var(--blue-deep, #0E6FA8)" : "var(--pink-deep, #E8438A)";
+    if (modalBox) modalBox.classList.add("modal-wide");
+
+    const isSideB = (t.side || "").trim().toUpperCase() === "B";
+    const grad = isSideB ? "linear-gradient(135deg, #67E0FF, #8FE9FF)" : "linear-gradient(135deg, #FFBDD9, #FFD6E7)";
+    const themeColor = isSideB ? "var(--blue-deep, #0E6FA8)" : "var(--pink-deep, #E8438A)";
     const safeName = t.name || "ไม่ระบุชื่อ";
     const safeStage = t.stageName || "";
     const showStage = (safeStage.trim() && safeStage.trim() !== safeName.trim())
-                      ? `${safeName} / <span style="color:${t.side === "B" ? "var(--blue-deep)" : "var(--pink-deep)"};">${safeStage}</span>`
-                      : safeName;
+                      ? `${esc(safeName)} / <span style="color:${isSideB ? "var(--blue-deep)" : "var(--pink-deep)"};">${esc(safeStage)}</span>`
+                      : esc(safeName);
 
     const avatarContent = t.image && t.image.trim() !== ""
-      ? `<img src="${t.image}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">`
+      ? `<img src="${esc(t.image.trim())}" alt="${esc(safeName)}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">`
       : initials(safeName);
 
     const stages = [
-      { label: "【FIRST STAGE】", rank: parseInt(t.rankFirst) || 0 },
-      { label: "【SECOND STAGE】", rank: parseInt(t.rankSecond) || 0 },
-      { label: "【THIRD STAGE】", rank: parseInt(t.rankThird) || 0 },
-      { label: "【FINAL】", rank: parseInt(t.rankFinal) || 0 }
+      { label: "R1", rank: parseInt(t.rankFirst) || 0 },
+      { label: "R2", rank: parseInt(t.rankSecond) || 0 },
+      { label: "R3", rank: parseInt(t.rankThird) || 0 },
+      { label: "FINAL", rank: parseInt(t.rankFinal) || 0 }
     ];
 
     const rawDocLink = (t.docLink || t.doc_link || t.DocLink || t.doc || "").trim();
@@ -150,17 +273,16 @@
 
     let linksHtml = "";
     if (rawDocLink || rawFirstPerfLink) {
-      const isB = (t.side === "B");
-      const bgPill = isB
+      const bgPill = isSideB
         ? "linear-gradient(135deg, rgba(232, 247, 253, 0.9) 0%, rgba(178, 238, 255, 0.45) 100%)"
         : "linear-gradient(135deg, rgba(255, 240, 246, 0.9) 0%, rgba(255, 214, 231, 0.5) 100%)";
-      const borderPill = isB ? "rgba(14, 111, 168, 0.3)" : "rgba(232, 67, 138, 0.3)";
-      const shadowPill = isB ? "0 6px 18px -4px rgba(14, 111, 168, 0.2)" : "0 6px 18px -4px rgba(232, 67, 138, 0.2)";
+      const borderPill = isSideB ? "rgba(14, 111, 168, 0.3)" : "rgba(232, 67, 138, 0.3)";
+      const shadowPill = isSideB ? "0 6px 18px -4px rgba(14, 111, 168, 0.2)" : "0 6px 18px -4px rgba(232, 67, 138, 0.2)";
 
       linksHtml = `
         <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; margin-bottom:20px;">
           ${rawDocLink ? `
-            <a href="${rawDocLink}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:8px; padding:8px 16px; border-radius:999px; background:#FFFFFF; border:1.5px solid rgba(82, 107, 125, 0.18); color:var(--text-strong, #173447); font-size:12.5px; font-weight:700; text-decoration:none; box-shadow:0 4px 12px -3px rgba(0,0,0,0.06); transition:all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);" onmouseover="this.style.borderColor='${themeColor}';this.style.transform='translateY(-2px)';this.style.boxShadow='0 8px 18px -4px rgba(0,0,0,0.1)'" onmouseout="this.style.borderColor='rgba(82, 107, 125, 0.18)';this.style.transform='none';this.style.boxShadow='0 4px 12px -3px rgba(0,0,0,0.06)'">
+            <a href="${esc(rawDocLink)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:8px; padding:8px 16px; border-radius:999px; background:#FFFFFF; border:1.5px solid rgba(82, 107, 125, 0.18); color:var(--text-strong, #173447); font-size:12.5px; font-weight:700; text-decoration:none; box-shadow:0 4px 12px -3px rgba(0,0,0,0.06); transition:all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);" onmouseover="this.style.borderColor='${themeColor}';this.style.transform='translateY(-2px)';this.style.boxShadow='0 8px 18px -4px rgba(0,0,0,0.1)'" onmouseout="this.style.borderColor='rgba(82, 107, 125, 0.18)';this.style.transform='none';this.style.boxShadow='0 4px 12px -3px rgba(0,0,0,0.06)'">
               <span style="width:24px; height:24px; border-radius:50%; background:rgba(82, 107, 125, 0.1); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 1.5L18.5 9H13V3.5zM6 20V4h5v6h6v10H6z"/></svg>
               </span>
@@ -168,8 +290,8 @@
             </a>
           ` : ""}
           ${rawFirstPerfLink ? `
-            <a href="${rawFirstPerfLink}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:8px; padding:8px 18px; border-radius:999px; background:${bgPill}; border:1.5px solid ${borderPill}; color:${themeColor}; font-size:12.5px; font-weight:800; text-decoration:none; box-shadow:${shadowPill}; backdrop-filter:blur(6px); transition:all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);" onmouseover="this.style.transform='translateY(-2px) scale(1.02)';this.style.boxShadow='0 10px 22px -4px ${isB ? 'rgba(14, 111, 168, 0.35)' : 'rgba(232, 67, 138, 0.35)'}'" onmouseout="this.style.transform='none';this.style.boxShadow='${shadowPill}'">
-              <span style="width:24px; height:24px; border-radius:50%; background:${themeColor}; color:#FFFFFF; display:flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 2px 6px ${isB ? 'rgba(14, 111, 168, 0.3)' : 'rgba(232, 67, 138, 0.3)'};">
+            <a href="${esc(rawFirstPerfLink)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:8px; padding:8px 18px; border-radius:999px; background:${bgPill}; border:1.5px solid ${borderPill}; color:${themeColor}; font-size:12.5px; font-weight:800; text-decoration:none; box-shadow:${shadowPill}; backdrop-filter:blur(6px); transition:all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);" onmouseover="this.style.transform='translateY(-2px) scale(1.02)';this.style.boxShadow='0 10px 22px -4px ${isSideB ? 'rgba(14, 111, 168, 0.35)' : 'rgba(232, 67, 138, 0.35)'}'" onmouseout="this.style.transform='none';this.style.boxShadow='${shadowPill}'">
+              <span style="width:24px; height:24px; border-radius:50%; background:${themeColor}; color:#FFFFFF; display:flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 2px 6px ${isSideB ? 'rgba(14, 111, 168, 0.3)' : 'rgba(232, 67, 138, 0.3)'};">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
               </span>
               รับชมคลิป FIRST STAGE
@@ -179,45 +301,52 @@
       `;
     }
 
+    const moviePanelHtml = renderMoviePanelHtml(t);
+
     modalBody.innerHTML = `
-      <div class="modal-hero" style="position:relative; background:${grad}; width:100%; aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; color:#fff; font-size:40px; font-weight:bold;">
-        ${avatarContent}
-      </div>
-      <div class="modal-content" style="padding:24px 26px 30px;">
-        <div class="cast-role">${t.side === "B" ? "B-TRAINEE" : "G-TRAINEE"} · ${t.id || "-"}${gradeChip(t.grade)}</div>
-        <h2 style="margin-bottom: 4px;">${showStage}</h2>
-        <div style="font-size: 13px; color: #888888; margin-bottom: 12px; font-weight: normal;">
-          CV: ${t.cv || "ยังไม่ระบุ CV"}
-        </div>
+      <div class="profile-modal-layout ${isSideB ? "is-side-b" : "is-side-g"}">
+        <div class="profile-main-col">
+          <div class="modal-hero" style="position:relative; background:${grad}; width:100%; aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; color:#fff; font-size:40px; font-weight:bold;">
+            ${avatarContent}
+          </div>
+          <div class="modal-content" style="padding:24px 26px 30px;">
+            <div class="cast-role">${isSideB ? "B-TRAINEE" : "G-TRAINEE"} · ${esc(t.id || "-")}${gradeChip(t.grade)}</div>
+            <h2 style="margin-bottom: 4px;">${showStage}</h2>
+            <div style="font-size: 13px; color: #888888; margin-bottom: 12px; font-weight: normal;">
+              CV: ${esc(t.cv || "ยังไม่ระบุ CV")}
+            </div>
 
-        ${linksHtml}
-        ${gradeResultCard(t.grade)}
+            ${linksHtml}
+            ${gradeResultCard(t.grade)}
 
-        <div class="modal-meta" style="display:grid; grid-template-columns:1fr 1fr; gap:10px 16px; margin-bottom:18px;">
-          <div style="background:var(--surface); border-radius:10px; padding:10px 12px;"><span>ตำแหน่ง</span><br><b>${t.position || "-"}</b></div>
-          <div style="background:var(--surface); border-radius:10px; padding:10px 12px;"><span>วันเกิด</span><br><b>${t.birth || "รอระบุ"}</b></div>
-          <div style="background:var(--surface); border-radius:10px; padding:10px 12px;"><span>ภูมิลำเนา</span><br><b>${t.hometown || "-"}</b></div>
-          <div style="background:var(--surface); border-radius:10px; padding:10px 12px;"><span>ส่วนสูง (ซม.)</span><br><b>${t.height || "-"}</b></div>
-        </div>
-        <p class="bio" style="font-size:13.5px; line-height:1.8; color:var(--text-soft);">${t.intro || ""}</p>
+            <div class="modal-meta" style="display:grid; grid-template-columns:1fr 1fr; gap:10px 16px; margin-bottom:18px;">
+              <div style="background:var(--surface); border-radius:10px; padding:10px 12px;"><span>ตำแหน่ง</span><br><b>${esc(t.position || "-")}</b></div>
+              <div style="background:var(--surface); border-radius:10px; padding:10px 12px;"><span>วันเกิด</span><br><b>${esc(t.birth || "รอระบุ")}</b></div>
+              <div style="background:var(--surface); border-radius:10px; padding:10px 12px;"><span>ภูมิลำเนา</span><br><b>${esc(t.hometown || "-")}</b></div>
+              <div style="background:var(--surface); border-radius:10px; padding:10px 12px;"><span>ส่วนสูง (ซม.)</span><br><b>${esc(t.height || "-")}</b></div>
+            </div>
+            <p class="bio" style="font-size:13.5px; line-height:1.8; color:var(--text-soft);">${esc(t.intro || "")}</p>
 
-        <div style="margin-top: 24px; border-top: 1px solid var(--border); padding-top: 16px;">
-          <h4 style="font-size: 14px; margin-bottom: 8px; color: var(--text-strong);">Rank Graph</h4>
-          <div style="background: var(--surface-2); padding: 12px 6px; border-radius: 8px; border: 1px solid var(--border);">
-            ${buildRankGraphSVG(stages)}
+            <div style="margin-top: 24px; border-top: 1px solid var(--border); padding-top: 16px;">
+              <h4 style="font-size: 14px; margin-bottom: 8px; color: var(--text-strong);">Rank Graph</h4>
+              <div style="background: var(--surface-2); padding: 12px 6px; border-radius: 8px; border: 1px solid var(--border);">
+                ${buildRankGraphSVG(stages)}
+              </div>
+            </div>
           </div>
         </div>
+        ${moviePanelHtml}
       </div>
     `;
     modalBackdrop.classList.add("open");
   };
 
   if(modalClose){
-    modalClose.addEventListener("click", ()=> modalBackdrop.classList.remove("open"));
+    modalClose.addEventListener("click", closeProfileModal);
   }
   if(modalBackdrop){
     modalBackdrop.addEventListener("click", (e)=>{
-      if(e.target === modalBackdrop) modalBackdrop.classList.remove("open");
+      if(e.target === modalBackdrop) closeProfileModal();
     });
   }
 
@@ -230,7 +359,7 @@
     const avatarBg = gs ? gs.avatar : grad;
 
     const avatarContent = t.image && t.image.trim() !== ""
-      ? `<img src="${t.image}" alt="${t.name}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">`
+      ? `<img src="${esc(t.image.trim())}" alt="${esc(t.name)}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">`
       : initials(t.name);
 
     const card = document.createElement("div");
@@ -239,8 +368,8 @@
     card.innerHTML = `
       <div class="trainee-avatar" style="background:${avatarBg};">${avatarContent}</div>
       <div class="trainee-card-body">
-        <div class="trainee-name">${t.name}</div>
-        <div class="trainee-no">${t.id}</div>
+        <div class="trainee-name">${esc(t.name)}</div>
+        <div class="trainee-no">${esc(t.id)}</div>
       </div>
       ${showGrade ? gradeBadge(t.grade, 26, "position:absolute; top:8px; left:8px; z-index:5; pointer-events:none;") : ""}
     `;
@@ -254,7 +383,7 @@
     trainees.forEach(t => {
       const grad = t.side === "B" ? "linear-gradient(135deg, #67E0FF, #8FE9FF)" : "linear-gradient(135deg, #FFBDD9, #FFD6E7)";
       const avatar = t.image && t.image.trim() !== ""
-        ? `<img src="${t.image}" alt="${t.name}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">`
+        ? `<img src="${esc(t.image.trim())}" alt="${esc(t.name)}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">`
         : initials(t.name);
 
       const card = document.createElement("div");
@@ -263,7 +392,7 @@
       card.innerHTML = `
         <div class="trainee-avatar" style="background:${grad};">${avatar}</div>
         <div class="pickem-card-body">
-          <div class="trainee-name">${t.name}</div>
+          <div class="trainee-name">${esc(t.name)}</div>
           <div class="vote-count">${baseVotes + (votedId === t.id ? 1 : 0)} โหวต</div>
         </div>
       `;
@@ -282,7 +411,7 @@
   function byId(a, b) { return idNum(a.id) - idNum(b.id) || String(a.id).localeCompare(String(b.id)); }
   function gradeRank(t) {
     const i = GRADE_ORDER.indexOf(normGrade(t.grade));
-    return i === -1 ? 99 : i; // ไม่มีเกรดไว้ท้ายสุด
+    return i === -1 ? 99 : i;
   }
   function sortTrainees(list, mode) {
     const arr = [...list];
@@ -313,7 +442,6 @@
     return wrap;
   }
 
-  // หาหัวข้อ "TRAINEES" แล้ววาง dropdown ไว้ด้านซ้าย
   function findTraineesHeading() {
     const isMatch = el => /^\s*trainees\s*$/i.test(el.textContent || "");
     const before = el => bGrid && (el.compareDocumentPosition(bGrid) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -327,7 +455,7 @@
   }
 
   function mountSortControl(ctrl) {
-    const host = document.getElementById("traineeSortHost"); // กำหนดตำแหน่งเองได้ด้วย <div id="traineeSortHost"></div>
+    const host = document.getElementById("traineeSortHost");
     if (host) { host.appendChild(ctrl); return; }
 
     const heading = findTraineesHeading();
@@ -335,7 +463,6 @@
       const row = document.createElement("div");
       const center = getComputedStyle(heading).textAlign === "center";
       if (center) {
-        // หัวข้ออยู่กลาง -> dropdown ชิดขวาสุดของแถว
         row.style.cssText = "position:relative; display:flex; align-items:center; justify-content:center; width:100%;";
         ctrl.style.cssText += "position:absolute; right:0; top:50%; transform:translateY(-50%);";
       } else {
@@ -346,7 +473,6 @@
       row.appendChild(ctrl);
       return;
     }
-    // fallback: วางไว้เหนือกริด
     if (bGrid && bGrid.parentNode) {
       ctrl.style.margin = "0 0 14px";
       bGrid.parentNode.insertBefore(ctrl, bGrid);
@@ -356,6 +482,7 @@
   /* ---------- DATA LOADING ---------- */
   function fetchCSV(url) {
     return new Promise(resolve => {
+      if (!url) return resolve([]);
       Papa.parse(url, {
         download: true,
         header: true,
@@ -364,14 +491,6 @@
         error: () => resolve([])
       });
     });
-  }
-
-  // อ่านค่าจากแถวโดยไม่สนตัวพิมพ์เล็ก/ใหญ่ของหัวคอลัมน์
-  function pick(row, names) {
-    for (const k of Object.keys(row)) {
-      if (names.includes(k.trim().toLowerCase())) return row[k];
-    }
-    return "";
   }
 
   function buildGradeMap(rows) {
@@ -384,14 +503,37 @@
     return map;
   }
 
+  function buildPlaylistRoundMap(rows) {
+    const roundMap = {};
+    rows.forEach(r => {
+      const songName = String(pick(r, ["name", "song", "song_name", "title", "ชื่อเพลง"])).trim();
+      if (!songName) return;
+      roundMap[songName] = {
+        pic: String(pick(r, ["pic", "image", "img", "cover", "รูป", "รูปภาพ"])).trim(),
+        link: String(pick(r, ["link", "url", "video", "mv", "ลิงก์"])).trim()
+      };
+    });
+    return roundMap;
+  }
+
   if (typeof Papa !== 'undefined') {
     const gradeConfigured = GRADE_CSV_URL && !GRADE_CSV_URL.includes("PUT_GRADE_GID_HERE");
 
     Promise.all([
       fetchCSV(SHEET_CSV_URL),
-      gradeConfigured ? fetchCSV(GRADE_CSV_URL) : Promise.resolve([])
-    ]).then(([rows, gradeRows]) => {
+      gradeConfigured ? fetchCSV(GRADE_CSV_URL) : Promise.resolve([]),
+      fetchCSV(PLAYLIST_CSV_URLS.R1),
+      fetchCSV(PLAYLIST_CSV_URLS.R2),
+      fetchCSV(PLAYLIST_CSV_URLS.R3),
+      fetchCSV(PLAYLIST_CSV_URLS.R4)
+    ]).then(([rows, gradeRows, r1Rows, r2Rows, r3Rows, r4Rows]) => {
       const gradeMap = buildGradeMap(gradeRows);
+      playlistMap = {
+        R1: buildPlaylistRoundMap(r1Rows),
+        R2: buildPlaylistRoundMap(r2Rows),
+        R3: buildPlaylistRoundMap(r3Rows),
+        R4: buildPlaylistRoundMap(r4Rows)
+      };
 
       const allData = rows
         .filter(row => row.id && row.id.trim() !== "")

@@ -942,5 +942,86 @@ const PLAYLIST_R2_CSV = `https://docs.google.com/spreadsheets/d/e/2PACX-1vSgJm-h
 })();
 </script>
 
+<!-- Scripts (LATEST UPDATES - ดึงข้อมูลจากหน้า Event เรียงจาก ล่าสุด -> 3 -> 2 -> 1) -->
+<script>
+(function() {
+  const SHEET_ID = "1GZ1u846TR5wT3XmdA_Onz7SUZl6596242Ic8zti5PH8";
+  const EVENT_GVIZ_CSV = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent("Event")}&t=${Date.now()}`;
+  const newsGrid = document.getElementById("newsGrid");
+
+  if (!newsGrid) return;
+
+  function esc(str) {
+    return String(str == null ? "" : str).replace(/[&<>"']/g, ch => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[ch]));
+  }
+
+  function formatMultiline(str) {
+    return esc(String(str == null ? "" : str).trim()).replace(/\r\n|\r|\n/g, "<br>");
+  }
+
+  function pickCol(row, keys) {
+    if (!row) return "";
+    const targets = keys.map(k => k.trim().toLowerCase());
+    for (const k of Object.keys(row)) {
+      if (targets.includes(k.trim().toLowerCase())) return row[k];
+    }
+    return "";
+  }
+
+  function renderEventUpdates(rows) {
+    // กรองเฉพาะแถวที่มี Title หรือ pic
+    const validEvents = (rows || [])
+      .map((r, idx) => ({
+        no: parseFloat(String(pickCol(r, ["no.", "no", "number"])).trim()) || (idx + 1),
+        title: String(pickCol(r, ["title", "name"]) || "").trim(),
+        pic: String(pickCol(r, ["pic", "image", "img"]) || "").trim(),
+        link: String(pickCol(r, ["link", "url"]) || "").trim()
+      }))
+      .filter(item => item.title !== "" || item.pic !== "");
+
+    // เรียงจากล่าสุด -> 3 -> 2 -> 1 (เลข no. มากไปน้อย)
+    validEvents.sort((a, b) => b.no - a.no);
+
+    newsGrid.innerHTML = "";
+
+    validEvents.forEach(item => {
+      const card = document.createElement("div");
+      card.className = "news-card event-update-card";
+
+      const imgTag = item.pic
+        ? `<img src="${esc(item.pic)}" alt="${esc(item.title)}" loading="lazy">`
+        : `<div class="event-thumb-fallback">EVENT #${item.no}</div>`;
+
+      // คลิ๊กที่รูปแล้วไป Link
+      const thumbHtml = item.link
+        ? `<a href="${esc(item.link)}" target="_blank" rel="noopener noreferrer" class="event-thumb-link" title="คลิกเพื่อดูรายละเอียด">${imgTag}</a>`
+        : `<div class="event-thumb-link">${imgTag}</div>`;
+
+      card.innerHTML = `
+        ${thumbHtml}
+        <div class="event-card-body">
+          <h4>${formatMultiline(item.title)}</h4>
+        </div>
+      `;
+
+      newsGrid.appendChild(card);
+    });
+  }
+
+  if (typeof Papa !== "undefined") {
+    Papa.parse(EVENT_GVIZ_CSV, {
+      download: true,
+      header: true,
+      skipEmptyLines: true,
+      complete: function(res) {
+        renderEventUpdates(res.data);
+      }
+    });
+  }
+})();
+</script>
+
 </body>
 </html>

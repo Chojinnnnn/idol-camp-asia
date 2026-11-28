@@ -4,7 +4,7 @@
 
   let allRankingTrainees = [];
   let currentRankingSide = "B";
-  let currentRankingRoundKey = "rankFirst";
+  let currentRankingRoundKey = "rankSecond";
   let rankingPollTimer = null;
   let lastRankingSignature = "";
 

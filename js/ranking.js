@@ -109,11 +109,16 @@
     return status === "eliminated" || ELIMINATED_IDS.includes(id);
   }
 
-  // จำนวนช่องทั้งหมดของแต่ละรอบ (นับเฉพาะคนที่ไม่ eliminated)
+  // จำนวนคนตั้งต้นของแต่ละรอบ (แยกฝั่ง B / G)
   function getTotalSlotsForRound(activeSideList, roundKey) {
+    const sideUpper = String(currentRankingSide || "B").trim().toUpperCase();
+
+    if (roundKey === "rankSecond") {
+      return sideUpper === "B" ? 35 : 29;
+    }
+
     const activeCount = activeSideList.length;
     if (roundKey === "rankFirst") return activeCount > 0 ? activeCount : 40;
-    if (roundKey === "rankSecond") return activeCount > 0 ? activeCount : 35;
     return activeCount > 0 ? activeCount : 20;
   }
 

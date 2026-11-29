@@ -1114,3 +1114,332 @@ a.s3-song-pic-box:hover img {
     window.renderThirdStage();
   }
 })();
+
+/* ============ STAGE 03 · INFO PANEL (Collaboration Allstars) ============ */
+(function () {
+  "use strict";
+
+  const STYLE_ID = "s3-info-style";
+  if (!document.getElementById(STYLE_ID)) {
+    const st = document.createElement("style");
+    st.id = STYLE_ID;
+    st.textContent = `
+.s3i {
+  --b-main:#0E6FA8; --b-mid:#67E0FF; --b-soft:#E3F6FD;
+  --g-main:#E8438A; --g-mid:#FFBDD9; --g-soft:#FFE9F3;
+  --ink:#173447; --ink-soft:#6B8294; --card:#FFFFFF; --line:rgba(23,52,71,.08);
+  max-width:1080px; margin:0 auto 8px; padding:10px;
+  display:flex; flex-direction:column; gap:14px; color:var(--ink);
+  font-family:var(--font-body, inherit);
+}
+.s3i * { box-sizing:border-box; }
+
+/* TIMELINE (แนวนอน) */
+.s3i-tl {
+  display:grid; grid-template-columns:repeat(6,minmax(140px,1fr));
+  overflow-x:auto; scroll-snap-type:x proximity;
+  padding:20px 10px 16px; background:var(--card);
+  border:1px solid var(--line); border-radius:18px;
+}
+.s3i-tl-item { position:relative; padding:28px 8px 0; text-align:center; scroll-snap-align:start; }
+.s3i-tl-item::before {
+  content:""; position:absolute; top:8px; left:50%; right:-50%; height:2px;
+  background:linear-gradient(90deg,var(--b-mid),var(--g-mid));
+}
+.s3i-tl-item:last-child::before { display:none; }
+.s3i-tl-item::after {
+  content:""; position:absolute; top:0; left:50%; transform:translateX(-50%);
+  width:18px; height:18px; border-radius:50%; background:#fff;
+  border:4px solid var(--b-main); z-index:1;
+}
+.s3i-tl-item:nth-child(even)::after { border-color:var(--g-main); }
+.s3i-tl-item.hot::after { background:var(--g-main); box-shadow:0 0 0 5px var(--g-soft); }
+.s3i-tl-item small { display:block; font-size:12px; font-weight:700; color:var(--ink-soft); margin-bottom:3px; }
+.s3i-tl-item b { display:block; font-size:14px; font-weight:800; }
+.s3i-tl-item span { display:block; font-size:12.5px; color:var(--ink-soft); margin-top:1px; }
+
+/* STORY */
+.s3i-story { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px 18px 6px; font-size:13.5px; line-height:1.75; }
+.s3i-story p { margin:0 0 10px; }
+.s3i-story .s3i-quote { font-style:italic; color:var(--ink-soft); border-left:3px solid var(--g-mid); padding-left:12px; }
+
+/* SECTIONS */
+.s3i-sec { background:var(--card); border:1px solid var(--line); border-radius:18px; overflow:hidden; }
+.s3i-sec > summary {
+  cursor:pointer; list-style:none; padding:14px 18px;
+  font-family:var(--font-display, inherit); font-weight:800; font-size:15px;
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+}
+.s3i-sec > summary::-webkit-details-marker { display:none; }
+.s3i-sec > summary::after { content:"＋"; color:var(--ink-soft); font-weight:600; }
+.s3i-sec[open] > summary::after { content:"－"; }
+.s3i-body { padding:0 18px 18px; font-size:13.5px; line-height:1.75; }
+.s3i-body h4 {
+  margin:16px 0 6px; font-size:13.5px; font-weight:800;
+  display:flex; align-items:center; gap:8px;
+}
+.s3i-body h4:first-child { margin-top:2px; }
+.s3i-body h4::before { content:""; width:4px; height:15px; border-radius:2px; background:linear-gradient(var(--b-main),var(--g-main)); }
+.s3i-body p { margin:0 0 8px; }
+
+/* BULLET POINT */
+.s3i-body ul { list-style:none; margin:0 0 6px; padding:0; }
+.s3i-body li { position:relative; padding-left:18px; margin-bottom:5px; }
+.s3i-body li::before {
+  content:""; position:absolute; left:3px; top:.62em;
+  width:6px; height:6px; border-radius:50%; background:var(--b-main);
+}
+.s3i-body li ul { margin:4px 0 2px; }
+.s3i-body li ul li::before { width:5px; height:5px; border-radius:1px; background:var(--ink-soft); opacity:.55; }
+
+.s3i-ex { display:inline-block; font-size:12px; color:var(--ink-soft); background:#F4F7F9; border-radius:8px; padding:1px 8px; word-break:break-all; }
+.s3i-note { background:var(--b-soft); border-radius:12px; padding:10px 12px; font-size:12.5px; margin-top:8px; }
+.s3i-warn { background:var(--g-soft); border-radius:12px; padding:10px 12px; font-size:12.5px; margin-top:8px; }
+.s3i-warn ul { margin:0; }
+.s3i-code { background:#F4F7F9; border-radius:10px; padding:10px 12px; font-family:ui-monospace,Menlo,monospace; font-size:12px; overflow-x:auto; white-space:pre; margin:6px 0 10px; }
+.s3i-pts { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:8px 0; }
+.s3i-pt { text-align:center; border-radius:14px; padding:10px 6px; background:#F4F7F9; }
+.s3i-pt b { display:block; font-size:15px; font-weight:800; }
+.s3i-pt small { font-size:11.5px; color:var(--ink-soft); }
+`;
+    document.head.appendChild(st);
+  }
+
+  const TL_HTML = `
+<div class="s3i-tl">
+  <div class="s3i-tl-item hot"><small>🎲 โรลเลือกเพลง</small><b>04/12/2026</b><span>20.00 น.</span></div>
+  <div class="s3i-tl-item"><small>📦 Deadline ส่งผลงาน</small><b>08/01/2027</b><span>23.59 น.</span></div>
+  <div class="s3i-tl-item"><small>⏰ ส่งล่าช้า</small><b>09/01 – 10/01/2027</b><span>ถึง 23.59 น.</span></div>
+  <div class="s3i-tl-item"><small>📺 ออกอากาศ</small><b>17/01/2027</b><span>19.30 น.</span></div>
+  <div class="s3i-tl-item"><small>🗳 ระยะเวลาโหวต</small><b>17/01 – 22/01/2027</b><span>ถึง 23.59 น.</span></div>
+  <div class="s3i-tl-item"><small>🏆 ประกาศผล</small><b>29/01/2027</b><span>20.00 น.</span></div>
+</div>`;
+
+  const INFO_HTML = `
+<div class="s3i-story">
+  <p class="s3i-quote">"เมื่อความฝันเดินทางมาถึงจุดเปลี่ยนสำคัญ... บททดสอบครั้งใหม่ในรอบที่ 3 ก็ได้เปิดฉากขึ้นอย่างเป็นทางการ!"</p>
+  <p>ไม่มีการยืนหยัดเพียงลำพังอีกต่อไป ในรอบนี้เด็กฝึกทุกคนต้องเลือกเส้นทางของตัวเอง เพื่อจับมือและก้าวขึ้นสู่เวทีร่วมกับ Guest ที่เป็นทั้งผู้สร้างสรรค์และเพื่อนร่วมทีม ภายใต้โจทย์เพลงสุดท้าทายที่มีสีสันต่างกันอย่างสิ้นเชิง</p>
+  <p>สัญชาตญาณและประสบการณ์ของ Producer จะได้มาพบกับความมุ่งมั่นของเด็กฝึก ความลงตัวนี้คือกุญแจสู่โชว์ที่เหนือความคาดหมาย และพาทีมเข้าใกล้เส้นชัยแห่งการเดบิวต์ไปอีกขั้น</p>
+  <p><b>จงเลือกคู่หูที่ใช่ และสร้างตำนานบทใหม่บนเวทีนี้ไปด้วยกัน!</b></p>
+</div>
+
+<details class="s3i-sec" open>
+  <summary>🎭 รายละเอียดการแสดง</summary>
+  <div class="s3i-body">
+    <ul>
+      <li>เด็กฝึกทุกคนเลือกแสดงร่วมกับ Guest ทีมละ <b>1 คน</b></li>
+      <li>รวมทั้งหมด <b>16 ทีม</b> ฝั่งละ 8 ทีม</li>
+      <li>แต่ละเพลงมีเอกลักษณ์และสไตล์แตกต่างกัน</li>
+    </ul>
+  </div>
+</details>
+
+<details class="s3i-sec">
+  <summary>🎲 กติกาการโรลเลือกเพลง</summary>
+  <div class="s3i-body">
+    <h4>ลำดับและรูปแบบ</h4>
+    <ul>
+      <li>เด็กฝึกชาย 35 คน โรลตามลำดับที่ 1–35</li>
+      <li>เด็กฝึกหญิง 29 คน โรลตามลำดับที่ 1–29</li>
+      <li>สามารถเลือกเพลงก่อนแล้วโรลภายหลังได้</li>
+      <li>รูปแบบการเลือกทีม:</li>
+    </ul>
+    <div class="s3i-code">[ (เลขประจำตัวเด็กฝึก) เสตจเนมภาษาอังกฤษ : ชื่อเพลงที่เลือก ]
+Ex. [ (G41) Millefeuille : So Strawberry ]</div>
+    <h4>เวลาและการแท็กเรียก</h4>
+    <ul>
+      <li>ทุกคนมีเวลาคนละ <b>10 นาที</b> หลังถูกแท็กเรียก</li>
+      <li>หากครบเวลาจะโรลต่อไม่ได้ และถูกย้ายไปเป็นลำดับสุดท้าย</li>
+      <li>เมื่อถูกแท็กเรียก ต้อง <b>กดรีแอคคอมเมนต์</b> ที่ถูกแท็ก เพื่อให้ทีมงานทราบว่าเห็นแจ้งเตือนแล้ว</li>
+    </ul>
+    <h4>กรณีไม่มาโรล</h4>
+    <ul>
+      <li>ลำดับสุดท้ายที่ไม่มาโรล หากเหลือเพลงเดียว จะถูกนำชื่อไปเป็นสมาชิกของเพลงนั้นโดยอัตโนมัติ</li>
+      <li>หากไม่มาโรลมากกว่า 2 คน และมีเพลงว่างมากกว่า 2 เพลง เมื่อแท็กเรียกอีกครั้งแล้วยังไม่มาภายใน 10 นาที จะสุ่มวงล้อเลือกเพลงให้อัตโนมัติ</li>
+    </ul>
+    <h4>โรลแทน</h4>
+    <ul>
+      <li>แจ้งชื่อ Facebook ของผู้โรลแทนทาง Page Facebook</li>
+      <li>ต้องแจ้งก่อน <b>04/12/2026 เวลา 20.00 น.</b> เท่านั้น หลังจากนี้ไม่สามารถเปลี่ยนผู้โรลแทนได้ทุกกรณี</li>
+    </ul>
+  </div>
+</details>
+
+<details class="s3i-sec">
+  <summary>📦 รายละเอียดไฟล์ผลงาน</summary>
+  <div class="s3i-body">
+    <h4>เงื่อนไขการแสดง</h4>
+    <ul>
+      <li>ปรับคีย์ได้อิสระ แต่สมาชิกทุกคนในทีมต้องรับทราบและตกลงร่วมกัน</li>
+      <li>เพิ่มแอดลิป ฮาร์ม บทพากย์ได้อิสระ โดยตกลงกันในทีมให้เรียบร้อย</li>
+      <li>แบ่งท่อนได้อิสระ แต่ต้องคำนึงถึงซีนเดี่ยวของทุกคนและเหมาะสมกับบริบทของ Position</li>
+      <li>ต้องมีตำแหน่ง <b>Center / Vocal / Rapper</b> ที่ชัดเจน</li>
+      <li>ต้องมี <b>ท่อนร้องเดี่ยวของ Guest</b> ในเพลงนั้นๆ</li>
+    </ul>
+
+    <h4>การอัปโหลด</h4>
+    <ul>
+      <li>อัปโหลดไฟล์ทั้งหมดลง <b>Google Drive</b> เพื่อความสะดวกของทีมงาน</li>
+    </ul>
+
+    <h4>รูปตัวละคร</h4>
+    <ul>
+      <li>รูป Illust ที่ใช้ประกอบในคลิปวิดีโอ ไฟล์ <b>.png</b> ขนาด <b>1000×1000</b> สเกลหัว–อก</li>
+      <li>รวมรูปตามจำนวนสมาชิกในทีมไว้ในโฟลเดอร์เดียว ตั้งชื่อโฟลเดอร์ตามแบบฟอร์มเท่านั้น
+        <ul>
+          <li>ชื่อโฟลเดอร์: <b>ชื่อเพลง-ชื่อทีม</b> <span class="s3i-ex">Ex. Bad News-Meow</span></li>
+        </ul>
+      </li>
+      <li>พื้นไม่จำเป็นต้องขาวหรือใส ตกแต่งได้ แต่ต้องเป็นรูปแบบเดียวกันทั้งทีม</li>
+      <li>ชื่อไฟล์: <b>(เลขประจำตัว) เสตจเนม - ชื่อเพลง</b> เป็นภาษาอังกฤษเท่านั้น
+        <ul>
+          <li><span class="s3i-ex">Ex. (B41) Tian-รักติดไซเรน (My Ambulance).png</span></li>
+        </ul>
+      </li>
+    </ul>
+
+    <h4>ไฟล์เสียงมิกซ์</h4>
+    <ul>
+      <li>สกุล <b>.wav</b> เท่านั้น</li>
+      <li>ชื่อไฟล์: <b>ชื่อเพลง-ชื่อทีม</b> <span class="s3i-ex">Ex. Boogie Woogie-Pompom.wav</span></li>
+    </ul>
+
+    <h4>คลิปวิดีโอผลงาน</h4>
+    <ul>
+      <li>สกุล <b>.mp4</b> เท่านั้น ไม่จำกัดรูปแบบ ทำเป็น Color code หรือ Full PV ก็ได้ โดยไม่ต้องแจ้งล่วงหน้า</li>
+      <li>ต้องมีซีนระบุ <b>Stage Name</b> ของเด็กฝึกอย่างน้อย 1 ซีน (ใส่ในท่อนดนตรีว่างได้)</li>
+      <li>หากไม่มีช่วงแนะนำตัว จะถูกหัก <b>10,000 คะแนนรายบุคคล</b></li>
+      <li>ชื่อไฟล์: <b>ชื่อเพลง-ชื่อทีม</b> <span class="s3i-ex">Ex. Everytime-Lord of the Night.mp4</span></li>
+    </ul>
+
+    <h4>ภาพหน้าปกคลิปวิดีโอ</h4>
+    <ul>
+      <li>ไฟล์ <b>.jpg</b> ขนาด <b>1920×1080</b></li>
+      <li>ชื่อไฟล์: <b>ชื่อเพลง-ชื่อทีม</b> <span class="s3i-ex">Ex. ไม่ตอบเลยน้า (What's The Matter ?)-Thai people can fly.jpg</span></li>
+    </ul>
+
+    <h4>การแก้ไขหลังส่ง</h4>
+    <ul>
+      <li>ชื่อไฟล์ไม่เรียบร้อยหรือข้อมูลไม่ครบ ต้องแก้ไขหลังส่ง</li>
+      <li>ข้อมูลในไฟล์ไม่ถูกต้อง หรือลืมเปิดไฟล์เป็นสาธารณะ ต้องแก้ไขภายใน <b>24 ชม.</b></li>
+      <li>รอบนี้ <b>ไม่หักคะแนน</b> หากมีความผิดพลาดในการส่งผลงาน</li>
+    </ul>
+
+    <div class="s3i-warn">
+      <ul>
+        <li>ส่งล่าช้า: ยังเข้า Live ได้ แต่ถูกหัก <b>7,500 คะแนน/คน</b></li>
+        <li>เลือกไม่เข้า Live: ส่งได้ถึง 16/01/2027 23.59 น. ถูกหัก <b>3,000 คะแนน/คน</b></li>
+      </ul>
+    </div>
+    <p style="margin-top:10px">🔗 ลิงก์ส่งผลงาน: Coming soon..</p>
+  </div>
+</details>
+
+<details class="s3i-sec">
+  <summary>🗳 การโหวตและคะแนน</summary>
+  <div class="s3i-body">
+    <h4>การโหวต</h4>
+    <ul>
+      <li>คะแนนโหวตจากเด็กฝึกและโหวตภายนอกเท่ากัน อยู่ที่ <b>7,599 คะแนน</b></li>
+      <li>โหวตเด็กฝึกที่ชอบได้ <b>14 คนจาก 64 คน</b> (ชาย 7 + หญิง 7)</li>
+      <li>โหวตทีมที่ชอบได้ <b>1 ทีมจาก 8 ทีม</b> (แยกฝั่งชายและฝั่งหญิง)</li>
+    </ul>
+    <h4>👑 Team MVP</h4>
+    <ul>
+      <li>ทีมอันดับ 1 ของแต่ละฝั่ง ได้คะแนนพิเศษรายบุคคลคนละ <b>12,000 คะแนน</b></li>
+    </ul>
+    <h4>⭐ Tiered Ranking Bonus</h4>
+    <ul>
+      <li>มอบให้เด็กฝึก 3 อันดับแรกของแต่ละฝั่ง รวม 6 รางวัล</li>
+      <li>โหวตเด็กฝึกที่ชอบที่สุดได้ 6 จาก 64 คน (ชาย 3 + หญิง 3)</li>
+    </ul>
+    <div class="s3i-pts">
+      <div class="s3i-pt"><small>อันดับ 1</small><b>12,999</b></div>
+      <div class="s3i-pt"><small>อันดับ 2</small><b>10,999</b></div>
+      <div class="s3i-pt"><small>อันดับ 3</small><b>8,999</b></div>
+    </div>
+    <ul>
+      <li>ไม่มีการคัดออก เด็กฝึกทุกคนผ่านเข้าสู่รอบต่อไป (ยกเว้นกรณีถอนตัว)</li>
+    </ul>
+    <h4>✈️ Special Event</h4>
+    <ul>
+      <li>ทีมที่ได้ Team MVP ได้สิทธิ์เดินทางสู่ <b>กรุงโตเกียว ประเทศญี่ปุ่น</b></li>
+      <li>ร่วมบันทึกเทปเป็นแขกรับเชิญพิเศษในรายการวาไรตี้เกมโชว์และทอล์กโชว์ <b>Nina-chan</b></li>
+      <li>เล่นเกมประชันไหวพริบกับพิธีกรระดับแถวหน้าของญี่ปุ่น</li>
+    </ul>
+  </div>
+</details>
+
+<details class="s3i-sec">
+  <summary>📝 เครดิตการส่งงาน</summary>
+  <div class="s3i-body">
+    <h4>รูปแบบ</h4>
+    <div class="s3i-code">【#IDCAsia_CollaborationAllstars】ชื่อเพลง | Team (สเตจเนมของเกสต์) - ชื่อทีม
+
+〈 CAST 〉
+➙ (Position) สเตจเนมภาษาอังกฤษ (ชื่อ-นามสกุลตัวละครภาษาไทย) CV : นามแฝง
+
+〈 SCRIPT 〉
+(Link Script แบ่งท่อนร้อง)
+Acapella : Link (.wav) *ชื่อไฟล์ ชื่อเพลง-ชื่อทีม-Acapella
+
+〈 CREDITS 〉
+Original song : ชื่อศิลปิน - ชื่อเพลง
+Instrumental : Link (ถ้าเป็นของ Official ใส่ Official Instrumental)
+Mix :
+Illust :
+PV :
+Thumbnail :</div>
+    <ul>
+      <li>ถ้ามี Leader ใส่นำหน้าตำแหน่ง เช่น (Leader/Sub Vocal1)</li>
+      <li>เกสต์ประจำทีมให้ใส่ Position เป็นคำว่า <b>'Guest'</b> เท่านั้น</li>
+    </ul>
+    <h4>ตัวอย่าง</h4>
+    <div class="s3i-code">【#IDCAsia_CollaborationAllstars】甜蜜蜜 Tian Mi Mi | Team Tian - IDC Producers
+
+〈 CAST 〉
+➙ (Guest) Tian (หลินอี้เทียน) CV : Louie
+➙ (Center) RYU (สวี่หลงอี้) CV : MIHOSHI
+➙ (Main Vocal) Huāróng (หลิวฮวาหรง) CV : Cherrilynz
+➙ (Sub Vocal) Jinny L (หวง ลี่จิน) CV : FLXFFYSM
+➙ (Sub Vocal) Z (โจว มู่หยาง) CV : DALE
+➙ (Rapper) AJIA (เช่า อันเจีย) CV : Maerin
+
+〈 CREDITS 〉
+Original song : Tian Mi Mi - Dèng Lì jūn
+Instrumental : Official Instrumental
+Mix : FLXFFYSM
+Illust : MIHOSHI
+PV : Cherrilynz</div>
+  </div>
+</details>`;
+
+  // ลำดับบนหน้า: Timeline -> รายชื่อทีมรอบที่ 3 (16 ทีม) -> Info
+  function inject() {
+    if (document.getElementById("s3InfoTop")) return;
+    const block = document.getElementById("stage-third");
+    if (!block) return;
+
+    const top = document.createElement("div");
+    top.id = "s3InfoTop";
+    top.className = "s3i";
+    top.innerHTML = TL_HTML;
+
+    const bottom = document.createElement("div");
+    bottom.id = "s3InfoBottom";
+    bottom.className = "s3i";
+    bottom.innerHTML = INFO_HTML;
+
+    let container = document.getElementById("thirdStageContainer");
+    if (!container) {
+      container = document.createElement("div");
+      container.id = "thirdStageContainer";
+      block.appendChild(container);
+    }
+    container.parentNode.insertBefore(top, container);
+    container.parentNode.insertBefore(bottom, container.nextSibling);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", inject);
+  else inject();
+})();
